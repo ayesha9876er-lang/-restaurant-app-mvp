@@ -27,7 +27,7 @@ The demo covers the complete Customer and Manager workflow: sign up, menu browsi
 
 ## A2 Demo Video
 
-[Open A2 Demo Video]https://youtube.com/shorts/oeXJV4tcXN4?feature=share
+[Open A2 Demo Video]https://youtube.com/shorts/iSFZxxHn-Lk?feature=share
 
 ---
 
