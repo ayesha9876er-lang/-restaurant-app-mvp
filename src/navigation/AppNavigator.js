@@ -1,4 +1,5 @@
 import React, { useContext } from 'react';
+import NewsScreen from '../screens/NewsScreen';
 import { Text, View, ActivityIndicator } from 'react-native';
 import {
   NavigationContainer,
@@ -17,8 +18,14 @@ import MenuScreen from '../screens/MenuScreen';
 import SearchScreen from '../screens/SearchScreen';
 import CartScreen from '../screens/CartScreen';
 import ReservationScreen from '../screens/ReservationScreen';
+import OrderTrackingScreen from '../screens/OrderTrackingScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ManagerDashboardScreen from '../screens/ManagerDashboardScreen';
+
+// ===== PAYMENT FLOW SCREENS - Easypaisa + Payoneer Sandbox =====
+import CheckoutScreen from '../screens/CheckoutScreen';
+import EasypaisaPaymentScreen from '../screens/EasypaisaPaymentScreen';
+import PaymentSuccessScreen from '../screens/PaymentSuccessScreen';
 
 const RootStack = createNativeStackNavigator();
 const MenuStack = createNativeStackNavigator();
@@ -143,6 +150,25 @@ function MainTabs() {
               ),
             }}
           />
+
+          <Tab.Screen
+            name="Orders"
+            component={OrderTrackingScreen}
+            options={{
+              tabBarIcon: () => (
+                <Text style={{ fontSize: 18 }}>🧾</Text>
+              ),
+            }}
+          />
+                    <Tab.Screen
+            name="News"
+            component={NewsScreen}
+            options={{
+              tabBarIcon: () => (
+                <Text style={{ fontSize: 18 }}>📰</Text>
+              ),
+            }}
+          />
         </>
       )}
 
@@ -196,10 +222,28 @@ export default function AppNavigator() {
     <NavigationContainer theme={navTheme}>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
-          <RootStack.Screen
-            name="Main"
-            component={MainTabs}
-          />
+          <>
+            <RootStack.Screen
+              name="Main"
+              component={MainTabs}
+            />
+            {/* ===== PAYMENT FLOW - Video Jaisa ===== */}
+            <RootStack.Screen
+              name="Checkout"
+              component={CheckoutScreen}
+              options={{ headerShown: true, title: 'Checkout' }}
+            />
+            <RootStack.Screen
+              name="EasypaisaPayment"
+              component={EasypaisaPaymentScreen}
+              options={{ headerShown: true, title: 'Easypaisa Payment' }}
+            />
+            <RootStack.Screen
+              name="PaymentSuccess"
+              component={PaymentSuccessScreen}
+              options={{ headerShown: false }}
+            />
+          </>
         ) : (
           <RootStack.Screen
             name="Login"

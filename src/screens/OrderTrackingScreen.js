@@ -4,8 +4,7 @@ import {
   ActivityIndicator, TouchableOpacity
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { request } from '../api/client';
-
+import { authFetch } from '../api/client';
 export default function OrderTrackingScreen() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,7 +26,7 @@ export default function OrderTrackingScreen() {
 
       // 2. Phir Server se fresh lene ki koshish
       try {
-        const response = await request('/orders/my');
+        const response = await authFetch('/orders/mine');
         const list = Array.isArray(response)
           ? response
           : response?.orders || response?.data || [];

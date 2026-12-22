@@ -1,6 +1,5 @@
-
 import React, { createContext, useState, useEffect, useCallback } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { request, setAuthToken, setOnUnauthorized } from '../api/client';
 
 export const AuthContext = createContext();
@@ -12,7 +11,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Save a real server session.
+  // Save a real server session. Token is stored in SecureStore.
   const saveSession = async (data) => {
     if (!data || typeof data.token !== 'string' || data.token.split('.').length !== 3) {
       throw new Error('Server returned an invalid login token.');
@@ -24,7 +23,7 @@ export const AuthProvider = ({ children }) => {
     setToken(newToken);
     setUser(userData);
 
-    await AsyncStorage.setItem(
+    await SecureStore.setItemAsync(
       STORAGE_KEY,
       JSON.stringify({ token: newToken, user: userData })
     );
@@ -35,14 +34,14 @@ export const AuthProvider = ({ children }) => {
     setAuthToken(null);
     setToken(null);
     setUser(null);
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await SecureStore.deleteItemAsync(STORAGE_KEY);
   }, []);
 
   // Restore the saved session when the app opens.
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
+        const saved = await SecureStore.getItemAsync(STORAGE_KEY);
 
         if (saved) {
           const parsed = JSON.parse(saved);
@@ -55,12 +54,12 @@ export const AuthProvider = ({ children }) => {
             setToken(parsed.token);
             setUser(parsed.user);
           } else {
-            await AsyncStorage.removeItem(STORAGE_KEY);
+            await SecureStore.deleteItemAsync(STORAGE_KEY);
           }
         }
       } catch (error) {
         console.log('Session restore failed:', error.message);
-        await AsyncStorage.removeItem(STORAGE_KEY);
+        await SecureStore.deleteItemAsync(STORAGE_KEY);
       } finally {
         setIsLoading(false);
       }
@@ -131,3 +130,4 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
+

@@ -1,16 +1,15 @@
 import React, { useContext, useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  FlatList, Alert, ActivityIndicator, TextInput, ScrollView
+  FlatList, ActivityIndicator, TextInput, ScrollView
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { request } from '../api/client';
 import { CartContext } from '../context/CartContext';
 
 export default function CartScreen({ navigation }) {
-  const { cartState, clearCart } = useContext(CartContext);
+  const { cartState } = useContext(CartContext);
   const cartItems = cartState?.items || [];
-  const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
 
   const [orderType, setOrderType] = useState('dine-in');
@@ -30,10 +29,12 @@ export default function CartScreen({ navigation }) {
     status: 'Available',
   }));
 
-  const total = cartItems.reduce(
+  const subtotal = cartItems.reduce(
     (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
     0
   );
+  const deliveryFee = orderType === 'takeaway' ? 200.50 : 0;
+  const total = subtotal + deliveryFee;
 
   useEffect(() => {
     if (orderType === 'dine-in') {
@@ -63,7 +64,6 @@ export default function CartScreen({ navigation }) {
         if (!selectedTable) setSelectedTable(list[0]);
       }
     } catch (e) {
-      console.log('Server nahi mila, local tables dikha rahe hain');
       if (tables.length === 0) {
         setTables(LOCAL_TABLES);
         if (!selectedTable) setSelectedTable(LOCAL_TABLES[0]);
@@ -73,100 +73,31 @@ export default function CartScreen({ navigation }) {
     }
   };
 
-  const handleCheckout = async () => {
-    setMsg('');
+  // ===== CART SE CHECKOUT PE JAYEGA - VIDEO Jaisa =====
+  const handleProceedToCheckout = () => {
     if (!cartItems.length) {
       setMsg('Cart is empty.');
       return;
     }
-
     if (orderType === 'dine-in' && !selectedTable && !tableNo.trim()) {
       setMsg('Please select a Table.');
       return;
     }
+    const finalTableNo = selectedTable
+      ? (selectedTable.number ?? selectedTable.tableNumber ?? selectedTable.name ?? tableNo.trim())
+      : tableNo.trim();
 
-    const items = cartItems.map(item => {
-      const rawId = item._id ?? item.id;
-      const menuItem = rawId && String(rawId) !== 'undefined' && String(rawId) !== 'null' ? String(rawId) : null;
-      return { menuItem, quantity: Number(item.quantity || 1), note: item.note || '' };
+    // Saara data CheckoutScreen ko bhej rahe hain
+    navigation.navigate('Checkout', {
+      cartItems,
+      subtotal,
+      deliveryFee,
+      total,
+      orderType,
+      pickupTime,
+      tableNo: finalTableNo,
+      tableId: selectedTable ? (selectedTable._id || selectedTable.id) : tableNo.trim(),
     });
-
-    if (items.some(item => !item.menuItem)) {
-      setMsg('Cart item ID is missing. Please clear cart and add again.');
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      const finalTableNo = selectedTable
-        ? (selectedTable.number ?? selectedTable.tableNumber ?? selectedTable.name ?? tableNo.trim())
-        : tableNo.trim();
-
-      const body = {
-        items,
-        type: orderType,
-        orderType: orderType,
-      };
-
-      if (orderType === 'dine-in') {
-        const tableId = selectedTable ? (selectedTable._id || selectedTable.id) : tableNo.trim();
-        body.table = tableId;
-        body.tableId = tableId;
-        body.tableNumber = finalTableNo;
-        body.tableNo = finalTableNo;
-      } else {
-        body.pickupTime = pickupTime;
-      }
-
-      // ===== FIX YAHAN HAI =====
-      // Ab pehle server ko bhejenge, agar server fail hua to yahin ruk jayenge
-      let response = null;
-      try {
-        response = await request('/orders', { method: 'POST', body });
-      } catch (serverError) {
-        console.log('Server me order nahi gaya:', serverError.message);
-        setMsg('Server se connect nahi hua! Backend on karo, order database me nahi gaya.');
-        setLoading(false);
-        return; // Yahan se aage MAT jao, cart khali MAT karo
-      }
-
-      // Agar yahan tak aa gaye, matlab order sach me MongoDB me save ho gaya
-      const serverOrder = response?.order || response;
-
-      const localOrder = {
-        _id: serverOrder?._id || `local-order-${Date.now()}`,
-        id: serverOrder?._id || `local-order-${Date.now()}`,
-        items: cartItems,
-        total: total,
-        type: orderType,
-        orderType: orderType,
-        tableNumber: orderType === 'dine-in' ? String(finalTableNo) : null,
-        tableNo: orderType === 'dine-in' ? String(finalTableNo) : null,
-        pickupTime: orderType === 'takeaway' ? pickupTime : null,
-        status: 'Placed',
-        createdAt: new Date().toISOString(),
-        serverOrder: serverOrder,
-        synced: true,
-      };
-
-      const oldOrders = await AsyncStorage.getItem('my_orders');
-      const allOrders = oldOrders ? JSON.parse(oldOrders) : [];
-      allOrders.unshift(localOrder);
-      await AsyncStorage.setItem('my_orders', JSON.stringify(allOrders));
-      await AsyncStorage.setItem('last_order', JSON.stringify(localOrder));
-
-      setMsg('Order Placed Successfully! ✅');
-      clearCart();
-      setTimeout(() => {
-        navigation.navigate('Tracking', { order: localOrder });
-      }, 800);
-    } catch (error) {
-      // Ab yahan jhoota Success nahi likhenge
-      setMsg('Order fail ho gaya: ' + (error.message || 'Server error'));
-    } finally {
-      setLoading(false);
-    }
   };
 
   const getTableLabel = (t) => {
@@ -181,10 +112,10 @@ export default function CartScreen({ navigation }) {
       <Text style={styles.title}>Your Cart</Text>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-        <TouchableOpacity onPress={() => { setOrderType('dine-in'); setMsg(''); }} style={[styles.typeBtn, { backgroundColor: orderType === 'dine-in' ? '#d9534f' : '#EEE' }]}>
+        <TouchableOpacity onPress={() => { setOrderType('dine-in'); setMsg(''); }} style={[styles.typeBtn, { backgroundColor: orderType === 'dine-in' ? '#C4452A' : '#EEE' }]}>
           <Text style={[styles.typeText, { color: orderType === 'dine-in' ? '#FFF' : '#000' }]}>Dine In</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => { setOrderType('takeaway'); setMsg(''); }} style={[styles.typeBtn, { backgroundColor: orderType === 'takeaway' ? '#d9534f' : '#EEE' }]}>
+        <TouchableOpacity onPress={() => { setOrderType('takeaway'); setMsg(''); }} style={[styles.typeBtn, { backgroundColor: orderType === 'takeaway' ? '#C4452A' : '#EEE' }]}>
           <Text style={[styles.typeText, { color: orderType === 'takeaway' ? '#FFF' : '#000' }]}>Takeaway</Text>
         </TouchableOpacity>
       </View>
@@ -199,7 +130,7 @@ export default function CartScreen({ navigation }) {
                 const id = t._id || t.id;
                 const isSel = selectedTable && (selectedTable._id || selectedTable.id) === id;
                 return (
-                  <TouchableOpacity key={String(id)} onPress={() => { setSelectedTable(t); setTableNo(String(t.number ?? t.tableNumber ?? '')); }} style={[styles.tableBtn, { backgroundColor: isSel ? '#d9534f' : '#EEE' }]}>
+                  <TouchableOpacity key={String(id)} onPress={() => { setSelectedTable(t); setTableNo(String(t.number ?? t.tableNumber ?? '')); }} style={[styles.tableBtn, { backgroundColor: isSel ? '#C4452A' : '#EEE' }]}>
                     <Text style={{ color: isSel ? '#FFF' : '#000', fontWeight: 'bold' }}>{getTableLabel(t)}</Text>
                     {t.status ? <Text style={{ color: isSel ? '#FFF' : '#666', fontSize: 11 }}>{t.status}</Text> : null}
                   </TouchableOpacity>
@@ -226,27 +157,40 @@ export default function CartScreen({ navigation }) {
         )}
       />
 
-      <Text style={styles.total}>Total: Rs. {total}</Text>
-      {msg ? <Text style={[styles.msg, { color: msg.includes('nahi') || msg.includes('fail') ? 'red' : 'green' }]}>{msg}</Text> : null}
+      {/* ===== ORDER SUMMARY - VIDEO Jaisa ===== */}
+      <View style={styles.summaryBox}>
+        <Text style={styles.summaryTitle}>Order summary</Text>
+        <View style={styles.summaryRow}><Text>Subtotal</Text><Text>{subtotal.toFixed(2)} PKR</Text></View>
+        <View style={styles.summaryRow}><Text>Delivery fee</Text><Text>{deliveryFee.toFixed(2)} PKR</Text></View>
+        <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: '#eee', paddingTop: 8 }]}>
+          <Text style={{ fontWeight: 'bold' }}>Total</Text>
+          <Text style={styles.totalText}>{total.toFixed(2)} PKR</Text>
+        </View>
+      </View>
 
-      <TouchableOpacity style={styles.btn} onPress={handleCheckout} disabled={loading || cartItems.length === 0}>
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Place Order</Text>}
+      {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+
+      <TouchableOpacity style={styles.btn} onPress={handleProceedToCheckout} disabled={cartItems.length === 0}>
+        <Text style={styles.btnText}>Proceed to Checkout →</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#fff' },
-  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 12 },
+  container: { flex: 1, padding: 16, backgroundColor: '#FFF8F0' },
+  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 12, color: '#8B3A2A' },
   typeBtn: { flex: 1, padding: 12, borderRadius: 10, alignItems: 'center' },
   typeText: { fontWeight: 'bold' },
   tableBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center' },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10, marginBottom: 12 },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderColor: '#eee' },
+  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10, marginBottom: 12, backgroundColor: '#fff' },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderColor: '#eee', backgroundColor: '#fff', paddingHorizontal: 8 },
   empty: { marginTop: 20, color: '#666' },
-  total: { fontSize: 18, fontWeight: 'bold', marginTop: 16 },
-  msg: { color: 'green', fontWeight: 'bold', marginTop: 10, textAlign: 'center' },
-  btn: { backgroundColor: '#d9534f', padding: 14, alignItems: 'center', borderRadius: 8, marginTop: 20 },
+  summaryBox: { backgroundColor: '#fff', padding: 14, borderRadius: 12, marginTop: 12 },
+  summaryTitle: { fontSize: 16, fontWeight: 'bold', marginBottom: 8 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+  totalText: { fontWeight: 'bold', color: '#C4452A', fontSize: 16 },
+  msg: { color: 'red', fontWeight: 'bold', marginTop: 10, textAlign: 'center' },
+  btn: { backgroundColor: '#C4452A', padding: 16, alignItems: 'center', borderRadius: 12, marginTop: 16 },
   btnText: { color: '#fff', fontSize: 16, fontWeight: 'bold' }
 });

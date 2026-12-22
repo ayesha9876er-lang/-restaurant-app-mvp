@@ -76,7 +76,9 @@ const login = async (req, res) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const user = await User.findOne({
+  email: email.toLowerCase().trim()
+}).select('+password');
 
     // Same message whether the email or the password is wrong,
     // so an attacker cannot find out which emails are registered.

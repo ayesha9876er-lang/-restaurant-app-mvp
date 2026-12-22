@@ -9,7 +9,11 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     trim: true,
   },
-  password: { type: String, required: [true, 'Password is required'] },
+ password: {
+  type: String,
+  required: [true, 'Password is required'],
+  select: false,
+},
   role: { type: String, enum: ['customer', 'manager'], default: 'customer' },
 });
 
